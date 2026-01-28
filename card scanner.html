@@ -1,0 +1,553 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Collectibles Inventory</title>
+  <style>
+    body{font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;margin:0;background:#f6f7fb;color:#111}
+    header{background:#0b2b4a;color:#fff;padding:14px 16px}
+    header h1{margin:0;font-size:18px}
+    header p{margin:6px 0 0;opacity:.9;font-size:13px}
+    main{max-width:1000px;margin:0 auto;padding:16px}
+    .card{background:#fff;border:1px solid #e6e8ee;border-radius:12px;padding:14px;margin:12px 0;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+    .row{display:flex;gap:12px;flex-wrap:wrap}
+    .row > *{flex:1 1 220px}
+    label{display:block;font-size:12px;color:#444;margin:10px 0 6px}
+    input,select,textarea{width:100%;padding:10px;border:1px solid #d6dae6;border-radius:10px;font-size:14px;box-sizing:border-box}
+    textarea{min-height:70px;resize:vertical}
+    button{padding:10px 12px;border:0;border-radius:10px;background:#0b2b4a;color:#fff;font-weight:600;cursor:pointer}
+    button.secondary{background:#eef1f7;color:#0b2b4a;border:1px solid #d6dae6}
+    button.danger{background:#b42318}
+    .muted{color:#666;font-size:13px}
+    .pill{display:inline-block;padding:2px 8px;border:1px solid #d6dae6;border-radius:999px;font-size:12px;color:#334;margin-left:6px}
+    .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+    @media (max-width:720px){ .grid{grid-template-columns:1fr} }
+    .thumbs{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+    .thumbs img{width:140px;height:140px;object-fit:cover;border-radius:10px;border:1px solid #d6dae6;background:#fafbff}
+    .toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+    .right{margin-left:auto}
+    .status{padding:10px 12px;border-radius:10px;background:#f2f4f8;border:1px solid #e6e8ee;font-size:13px}
+    hr{border:0;border-top:1px solid #eef0f6;margin:12px 0}
+  </style>
+</head>
+
+<body>
+<header>
+  <h1>Collectibles Inventory</h1>
+  <p>Hockey-first cards + collectibles. Supabase database + private storage.</p>
+</header>
+
+<main>
+  <!-- AUTH -->
+  <div class="card" id="authCard">
+    <h2 style="margin:0 0 8px;">Sign in</h2>
+    <p class="muted" style="margin:0 0 10px;">
+      Enter your email and you’ll receive a magic link.
+    </p>
+    <div class="row">
+      <div>
+        <label>Email</label>
+        <input id="email" type="email" placeholder="you@example.com" />
+      </div>
+      <div style="display:flex;align-items:flex-end;gap:10px;">
+        <button id="btnSendLink">Send magic link</button>
+        <button id="btnSignOut" class="secondary" style="display:none;">Sign out</button>
+      </div>
+    </div>
+    <div id="authStatus" class="status" style="margin-top:12px;display:none;"></div>
+  </div>
+
+  <!-- APP -->
+  <div class="card" id="appCard" style="display:none;">
+    <div class="toolbar">
+      <div>
+        <strong id="whoami"></strong>
+        <span class="pill" id="countPill">0 items</span>
+      </div>
+      <div class="right" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+        <input id="search" placeholder="Search (player, set, brand, #)..." />
+        <select id="categoryFilter">
+          <option value="">All categories</option>
+          <option value="card">Card</option>
+          <option value="puck">Puck</option>
+          <option value="jersey">Jersey</option>
+          <option value="figurine">Figurine</option>
+          <option value="other">Other</option>
+        </select>
+        <button id="btnRefresh" class="secondary">Refresh</button>
+      </div>
+    </div>
+
+    <hr>
+
+    <h2 style="margin:0 0 8px;">Add item</h2>
+
+    <div class="row">
+      <div>
+        <label>Category</label>
+        <select id="category">
+          <option value="card" selected>Card</option>
+          <option value="puck">Puck</option>
+          <option value="jersey">Jersey</option>
+          <option value="figurine">Figurine</option>
+          <option value="other">Other</option>
+        </select>
+      </div>
+      <div>
+        <label>Player (optional)</label>
+        <input id="player" placeholder="Sidney Crosby" />
+      </div>
+      <div>
+        <label>Team (optional)</label>
+        <input id="team" placeholder="Pittsburgh Penguins" />
+      </div>
+    </div>
+
+    <div class="row">
+      <div>
+        <label>Brand/Manufacturer</label>
+        <input id="brand" placeholder="Upper Deck / CCM / McFarlane..." />
+      </div>
+      <div>
+        <label>Year</label>
+        <input id="year" type="number" placeholder="2020" />
+      </div>
+      <div>
+        <label>Title (optional)</label>
+        <input id="title" placeholder="SP Authentic Future Watch Auto..." />
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="card" style="margin:0;">
+        <h3 style="margin:0 0 8px;font-size:15px;">Card fields</h3>
+        <div class="row">
+          <div>
+            <label>Set</label>
+            <input id="card_set" placeholder="SP Authentic / Series 1 / OPC..." />
+          </div>
+          <div>
+            <label>Card #</label>
+            <input id="card_number" placeholder="201 / YG-201 / C-12..." />
+          </div>
+        </div>
+        <div class="row">
+          <div>
+            <label>Parallel/Variant</label>
+            <input id="parallel" placeholder="Young Guns / Rainbow / Gold..." />
+          </div>
+          <div>
+            <label>Serial # (e.g. 12/99)</label>
+            <input id="serial_number" placeholder="12/99" />
+          </div>
+        </div>
+        <div class="row">
+          <div>
+            <label>Grade company</label>
+            <input id="grade_company" placeholder="PSA / BGS / SGC..." />
+          </div>
+          <div>
+            <label>Grade</label>
+            <input id="grade" placeholder="10 / 9.5..." />
+          </div>
+          <div>
+            <label>Cert #</label>
+            <input id="cert_number" placeholder="Certification number" />
+          </div>
+        </div>
+      </div>
+
+      <div class="card" style="margin:0;">
+        <h3 style="margin:0 0 8px;font-size:15px;">Photos</h3>
+        <p class="muted" style="margin:0 0 8px;">Cards: front/back. Others: main/extra.</p>
+        <div class="row">
+          <div>
+            <label>Front / Main photo</label>
+            <input id="photo_front" type="file" accept="image/*" capture="environment" />
+          </div>
+          <div>
+            <label>Back / Extra photo</label>
+            <input id="photo_back" type="file" accept="image/*" capture="environment" />
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <label>Notes</label>
+    <textarea id="notes" placeholder="Autographed, COA included, game-used, etc."></textarea>
+
+    <div class="row">
+      <div>
+        <label>Tags (comma-separated)</label>
+        <input id="tags" placeholder="autographed, rookie, graded" />
+      </div>
+      <div>
+        <label>Condition</label>
+        <input id="condition" placeholder="Mint / NM / VG / Used..." />
+      </div>
+      <div>
+        <label>Acquired price (optional)</label>
+        <input id="acquired_price" type="number" step="0.01" placeholder="19.99" />
+      </div>
+    </div>
+
+    <div style="display:flex;gap:10px;align-items:center;margin-top:12px;flex-wrap:wrap;">
+      <button id="btnSave">Save item</button>
+      <button id="btnClear" class="secondary">Clear form</button>
+      <div id="saveStatus" class="muted"></div>
+    </div>
+  </div>
+
+  <!-- LIST -->
+  <div class="card" id="listCard" style="display:none;">
+    <div class="toolbar">
+      <h2 style="margin:0;">Your inventory</h2>
+      <div class="right">
+        <button id="btnPrev" class="secondary">Prev</button>
+        <button id="btnNext" class="secondary">Next</button>
+      </div>
+    </div>
+    <p class="muted" style="margin:8px 0 0;">20 per page (fast at 10k+).</p>
+    <div id="items"></div>
+  </div>
+</main>
+
+<script type="module">
+  import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+  // ✅ PUT YOUR SUPABASE VALUES HERE
+  const SUPABASE_URL = "https://pqfuwneunhncsncxanrz.supabase.co";
+  const SUPABASE_ANON_KEY = "sb_publishable_6LNEGv5h0skzlLKni61MAg_nmwgtHWv";
+
+  const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+  // ===== UI refs =====
+  const appCard = document.getElementById("appCard");
+  const listCard = document.getElementById("listCard");
+  const btnSendLink = document.getElementById("btnSendLink");
+  const btnSignOut = document.getElementById("btnSignOut");
+  const authStatus = document.getElementById("authStatus");
+  const whoami = document.getElementById("whoami");
+  const countPill = document.getElementById("countPill");
+
+  const btnSave = document.getElementById("btnSave");
+  const btnClear = document.getElementById("btnClear");
+  const saveStatus = document.getElementById("saveStatus");
+
+  const search = document.getElementById("search");
+  const categoryFilter = document.getElementById("categoryFilter");
+  const btnRefresh = document.getElementById("btnRefresh");
+  const btnPrev = document.getElementById("btnPrev");
+  const btnNext = document.getElementById("btnNext");
+  const itemsDiv = document.getElementById("items");
+
+  let currentUser = null;
+  let page = 0;
+  const PAGE_SIZE = 20;
+
+  function showStatus(el, msg, show=true){
+    el.style.display = show ? "block" : "none";
+    el.textContent = msg || "";
+  }
+  function debounce(fn, ms){
+    let t; return (...args)=>{ clearTimeout(t); t=setTimeout(()=>fn(...args), ms); };
+  }
+  function escapeHtml(s){
+    return String(s || "")
+      .replaceAll("&","&amp;").replaceAll("<","&lt;")
+      .replaceAll(">","&gt;").replaceAll('"',"&quot;")
+      .replaceAll("'","&#039;");
+  }
+  function getTagsArray(){
+    const raw = (document.getElementById("tags").value || "").trim();
+    if(!raw) return null;
+    return raw.split(",").map(s => s.trim()).filter(Boolean);
+  }
+  function clearForm(){
+    const ids = [
+      "category","player","team","brand","year","title","card_set","card_number",
+      "parallel","serial_number","grade_company","grade","cert_number",
+      "notes","tags","condition","acquired_price"
+    ];
+    for(const id of ids){
+      const el = document.getElementById(id);
+      if(el.tagName === "SELECT") el.value = (id==="category") ? "card" : "";
+      else el.value = "";
+    }
+    document.getElementById("photo_front").value = "";
+    document.getElementById("photo_back").value = "";
+  }
+
+  async function refreshAuthUI(){
+    const { data: { session } } = await supabase.auth.getSession();
+    currentUser = session?.user ?? null;
+
+    if(currentUser){
+      btnSignOut.style.display = "inline-block";
+      appCard.style.display = "block";
+      listCard.style.display = "block";
+      whoami.textContent = `Signed in as ${currentUser.email}`;
+      await refreshList(true);
+    } else {
+      btnSignOut.style.display = "none";
+      appCard.style.display = "none";
+      listCard.style.display = "none";
+      whoami.textContent = "";
+      itemsDiv.innerHTML = "";
+      countPill.textContent = "0 items";
+    }
+  }
+
+  // Auth: Magic link
+  btnSendLink.addEventListener("click", async () => {
+    const email = document.getElementById("email").value.trim();
+    if(!email) return showStatus(authStatus, "Enter an email first.");
+    showStatus(authStatus, "Sending magic link...");
+    const { error } = await supabase.auth.signInWithOtp({
+      email,
+      options: { emailRedirectTo: window.location.href }
+    });
+    if(error) return showStatus(authStatus, "Error: " + error.message);
+    showStatus(authStatus, "Check your email for the magic link, then come back here.");
+  });
+
+  btnSignOut.addEventListener("click", async () => {
+    await supabase.auth.signOut();
+    showStatus(authStatus, "Signed out.");
+    await refreshAuthUI();
+  });
+
+  supabase.auth.onAuthStateChange(async () => {
+    await refreshAuthUI();
+  });
+
+  async function uploadPhoto(file, itemId, photoType){
+    if(!file) return null;
+    const ext = (file.name.split(".").pop() || "jpg").toLowerCase();
+    const path = `${currentUser.id}/${itemId}/${photoType}.${ext}`;
+
+    const { error: upErr } = await supabase
+      .storage.from("collectibles")
+      .upload(path, file, { upsert: true, contentType: file.type });
+
+    if(upErr) throw upErr;
+
+    const { error: rowErr } = await supabase
+      .from("item_photos")
+      .insert({
+        owner_id: currentUser.id,
+        item_id: itemId,
+        photo_type: photoType,
+        storage_bucket: "collectibles",
+        storage_path: path
+      });
+
+    if(rowErr) throw rowErr;
+    return path;
+  }
+
+  async function getSignedUrl(path){
+    const { data, error } = await supabase
+      .storage.from("collectibles")
+      .createSignedUrl(path, 3600);
+    if(error) throw error;
+    return data.signedUrl;
+  }
+
+  async function refreshCount(){
+    const { count, error } = await supabase
+      .from("items")
+      .select("id", { count: "exact", head: true })
+      .eq("owner_id", currentUser.id);
+
+    if(!error && typeof count === "number"){
+      countPill.textContent = `${count} items`;
+    }
+  }
+
+  btnSave.addEventListener("click", async () => {
+    try{
+      if(!currentUser) return showStatus(authStatus, "Sign in first.");
+      saveStatus.textContent = "Saving...";
+
+      const category = document.getElementById("category").value;
+
+      const payload = {
+        owner_id: currentUser.id,
+        category,
+        title: document.getElementById("title").value || null,
+        brand: document.getElementById("brand").value || null,
+        year: parseInt(document.getElementById("year").value || "", 10) || null,
+        player: document.getElementById("player").value || null,
+        team: document.getElementById("team").value || null,
+        tags: getTagsArray(),
+        condition: document.getElementById("condition").value || null,
+        notes: document.getElementById("notes").value || null,
+        acquired_price: parseFloat(document.getElementById("acquired_price").value || "") || null,
+
+        card_set: document.getElementById("card_set").value || null,
+        card_number: document.getElementById("card_number").value || null,
+        parallel: document.getElementById("parallel").value || null,
+        serial_number: document.getElementById("serial_number").value || null,
+        grade_company: document.getElementById("grade_company").value || null,
+        grade: document.getElementById("grade").value || null,
+        cert_number: document.getElementById("cert_number").value || null,
+      };
+
+      const { data: inserted, error: insErr } = await supabase
+        .from("items").insert(payload).select().single();
+      if(insErr) throw insErr;
+
+      const itemId = inserted.id;
+
+      const frontFile = document.getElementById("photo_front").files?.[0] ?? null;
+      const backFile  = document.getElementById("photo_back").files?.[0] ?? null;
+
+      const frontType = (category === "card") ? "front" : "main";
+      const backType  = (category === "card") ? "back"  : "extra";
+
+      if(frontFile) await uploadPhoto(frontFile, itemId, frontType);
+      if(backFile)  await uploadPhoto(backFile, itemId, backType);
+
+      saveStatus.textContent = "Saved ✓";
+      clearForm();
+      page = 0;
+      await refreshList(true);
+      setTimeout(()=>saveStatus.textContent="", 1500);
+    } catch(e){
+      console.error(e);
+      saveStatus.textContent = "Error: " + (e?.message || e);
+    }
+  });
+
+  btnClear.addEventListener("click", clearForm);
+  btnRefresh.addEventListener("click", async () => refreshList(true));
+  btnPrev.addEventListener("click", async () => { page = Math.max(0, page - 1); await refreshList(false); });
+  btnNext.addEventListener("click", async () => { page = page + 1; await refreshList(false); });
+
+  search.addEventListener("input", debounce(()=>{ page=0; refreshList(true); }, 300));
+  categoryFilter.addEventListener("change", ()=>{ page=0; refreshList(true); });
+
+  async function refreshList(resetScroll){
+    if(!currentUser) return;
+
+    await refreshCount();
+
+    const q = (search.value || "").trim();
+    const cat = categoryFilter.value;
+
+    let query = supabase
+      .from("items")
+      .select("id,category,title,brand,year,player,team,card_set,card_number,parallel,serial_number,grade_company,grade,created_at")
+      .eq("owner_id", currentUser.id)
+      .order("created_at", { ascending: false })
+      .range(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE - 1);
+
+    if(cat) query = query.eq("category", cat);
+
+    if(q){
+      const like = `%${q}%`;
+      query = query.or([
+        `title.ilike.${like}`,
+        `brand.ilike.${like}`,
+        `player.ilike.${like}`,
+        `team.ilike.${like}`,
+        `card_set.ilike.${like}`,
+        `card_number.ilike.${like}`,
+        `parallel.ilike.${like}`,
+        `notes.ilike.${like}`
+      ].join(","));
+    }
+
+    const { data: items, error } = await query;
+    if(error){
+      itemsDiv.innerHTML = `<p class="muted">Error loading items: ${escapeHtml(error.message)}</p>`;
+      return;
+    }
+
+    const itemIds = items.map(x => x.id);
+    let photosByItem = {};
+    if(itemIds.length){
+      const { data: photos } = await supabase
+        .from("item_photos")
+        .select("item_id,photo_type,storage_path")
+        .in("item_id", itemIds);
+
+      for(const p of (photos || [])){
+        photosByItem[p.item_id] ||= [];
+        photosByItem[p.item_id].push(p);
+      }
+    }
+
+    itemsDiv.innerHTML = "";
+    for(const it of items){
+      const wrapper = document.createElement("div");
+      wrapper.className = "card";
+      wrapper.style.margin = "12px 0";
+
+      const headline = [
+        it.player || it.title || "(Untitled)",
+        it.category ? `<span class="pill">${escapeHtml(it.category)}</span>` : ""
+      ].join(" ");
+
+      const sub = [
+        it.year ? String(it.year) : "",
+        it.brand || "",
+        it.category === "card" ? (it.card_set || "") : "",
+        it.category === "card" ? (it.card_number ? `#${it.card_number}` : "") : "",
+        it.parallel || "",
+        it.serial_number ? `SN ${it.serial_number}` : "",
+        (it.grade_company || it.grade) ? `Grade ${it.grade_company || ""} ${it.grade || ""}` : ""
+      ].filter(Boolean).join(" • ");
+
+      wrapper.innerHTML = `
+        <div class="toolbar">
+          <div>
+            <div style="font-size:15px;font-weight:700;">${headline}</div>
+            <div class="muted" style="margin-top:4px;">${escapeHtml(sub || "")}</div>
+            <div class="muted" style="margin-top:4px;">ID: ${escapeHtml(it.id)}</div>
+          </div>
+          <div class="right">
+            <button class="danger" data-del="${it.id}">Delete</button>
+          </div>
+        </div>
+        <div class="thumbs" id="thumbs-${it.id}"></div>
+      `;
+
+      itemsDiv.appendChild(wrapper);
+
+      const thumbs = wrapper.querySelector(`#thumbs-${CSS.escape(it.id)}`);
+      const photos = photosByItem[it.id] || [];
+      for(const p of photos){
+        try{
+          const url = await getSignedUrl(p.storage_path);
+          const img = document.createElement("img");
+          img.alt = p.photo_type;
+          img.title = p.photo_type;
+          img.src = url;
+          thumbs.appendChild(img);
+        } catch {}
+      }
+    }
+
+    itemsDiv.querySelectorAll("button[data-del]").forEach(btn => {
+      btn.addEventListener("click", async () => {
+        const itemId = btn.getAttribute("data-del");
+        if(!confirm("Delete this item? (Also deletes photo records. Storage files remain unless we add removal.)")) return;
+
+        const { error } = await supabase.from("items").delete().eq("id", itemId);
+        if(error) return alert("Delete failed: " + error.message);
+
+        await refreshList(true);
+      });
+    });
+
+    if(resetScroll) window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  await refreshAuthUI();
+</script>
+</body>
+</html>
+
